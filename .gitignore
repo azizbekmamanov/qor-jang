@@ -1,0 +1,30 @@
+# dependencies / build
+node_modules/
+.next/
+out/
+dist/
+build/
+.turbo/
+.cache/
+# python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# env & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+# runtime data (tokens/PII bo'lishi mumkin)
+data/settings.json
+data/orders.json
+config.js
+!config.example.js
+# os / logs
+.DS_Store
+*.log
+npm-debug.log*

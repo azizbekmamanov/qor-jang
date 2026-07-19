@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>❄️ Снежки — Насиба</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;}
+  html,body{height:100%;overflow:hidden;font-family:'Comic Sans MS','Segoe UI',sans-serif;}
+  body{background:#bfe3ff;display:flex;align-items:center;justify-content:center;}
+
+  /* старт экран */
+  #start{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:18px;text-align:center;
+    background:linear-gradient(160deg,#cfeaff,#a9d4ff 60%,#86b8ff);padding:20px;}
+  #start h1{font-size:clamp(34px,9vw,64px);color:#fff;text-shadow:3px 3px 0 #5fb8ff,6px 6px 0 #2a6fb0;}
+  #start p{color:#2a5a82;font-size:18px;max-width:440px;line-height:1.5;}
+  #name{font-family:inherit;font-size:20px;padding:14px 18px;border:3px solid #5fb8ff;border-radius:16px;
+    text-align:center;width:min(80vw,300px);color:#2a5a82;}
+  .play{font-family:inherit;font-weight:bold;font-size:24px;color:#fff;border:none;cursor:pointer;
+    padding:16px 40px;border-radius:20px;background:linear-gradient(#5fb8ff,#2a6fb0);
+    box-shadow:0 6px 0 #1d4f7d,0 8px 18px rgba(42,111,176,.4);}
+  .play:active{transform:translateY(5px);box-shadow:0 1px 0 #1d4f7d;}
+  .hint{font-size:14px;color:#3a6a92;opacity:.85;}
+
+  #game{position:relative;display:none;}
+  canvas{display:block;background:#eaf6ff;max-width:100vw;max-height:100vh;
+    box-shadow:0 0 40px rgba(0,0,0,.15);touch-action:none;}
+
+  #board{position:fixed;top:8px;left:8px;z-index:10;background:rgba(255,255,255,.82);
+    border-radius:12px;padding:6px 10px;font-size:14px;color:#234;min-width:140px;display:none;}
+  #board b{color:#2a6fb0;}
+  .row{display:flex;justify-content:space-between;gap:10px;align-items:center;}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle;}
+  .gone{opacity:.45;text-decoration:line-through;}
+  #conn{position:fixed;top:8px;right:8px;z-index:10;background:rgba(255,255,255,.82);
+    border-radius:12px;padding:6px 10px;font-size:13px;color:#2a6fb0;display:none;}
+
+  /* оверлеи: лобби / победа */
+  #overlay{position:fixed;inset:0;z-index:15;display:none;align-items:center;justify-content:center;
+    text-align:center;padding:20px;background:rgba(20,40,70,.45);backdrop-filter:blur(3px);}
+  #overlay .panel{background:rgba(255,255,255,.95);border-radius:26px;padding:26px 28px;max-width:440px;
+    box-shadow:0 16px 50px rgba(0,0,0,.3);}
+  #overlay h2{font-size:30px;color:#2a6fb0;margin-bottom:8px;}
+  #overlay .big{font-size:clamp(40px,11vw,70px);margin:6px 0;}
+  #overlay p{color:#3a6a92;font-size:18px;line-height:1.5;margin:6px 0;}
+  #overlay .count{font-size:46px;font-weight:bold;color:#ff5fae;}
+  .plist{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0 4px;}
+  .pchip{display:flex;align-items:center;gap:6px;background:#eaf6ff;border-radius:14px;padding:6px 12px;font-weight:bold;color:#234;}
+  .gift{background:#fff0f8;border:2px dashed #ff5fae;border-radius:16px;padding:10px 14px;margin-top:12px;color:#c2185b;font-weight:bold;}
+
+  .stick{position:fixed;bottom:30px;width:120px;height:120px;border-radius:50%;
+    background:rgba(255,255,255,.35);border:3px solid rgba(255,255,255,.7);z-index:12;display:none;touch-action:none;}
+  .stick .knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;
+    background:rgba(95,184,255,.9);border:3px solid #fff;}
+  #stickL{left:24px;} #stickR{right:24px;}
+  .lbl{position:absolute;top:-24px;left:50%;transform:translateX(-50%);font-size:12px;color:#2a5a82;white-space:nowrap;}
+  body.touch.playing .stick{display:block;}
+</style>
+</head>
+<body>
+  <div id="start">
+    <h1>❄️ Снежки</h1>
+    <p>Соберись с друзьями (нужно <b id="needTxt">5</b> игроков), кидай снежки и продержись дольше всех! 🎯<br>Последний оставшийся — <b>победитель!</b> 🏆</p>
+    <input id="name" placeholder="Твоё имя" maxlength="12" value="Насиба">
+    <button class="play" id="playBtn">▶️ Играть</button>
+    <div class="hint">💻 WASD/стрелки — двигаться · мышка — целиться · клик/пробел — снежок<br>📱 Телефон: слева — ходить, справа — целиться и кидать</div>
+  </div>
+
+  <div id="game"><canvas id="cv" width="1280" height="720"></canvas></div>
+  <div id="board"></div>
+  <div id="conn">подключение…</div>
+
+  <div id="overlay"><div class="panel" id="panel"></div></div>
+
+  <div class="stick" id="stickL"><div class="lbl">ходить</div><div class="knob"></div></div>
+  <div class="stick" id="stickR"><div class="lbl">целиться · бросать</div><div class="knob"></div></div>
+
+<script>
+const W=1280, H=720;
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+let ws=null, myId=null, myColor='#5fb8ff', obstacles=[];
+let state={phase:'lobby',players:[],balls:[],need:5,count:0,startIn:0,winner:null};
+let keys={up:false,down:false,left:false,right:false};
+let mouse={x:W/2,y:H/2}, aimAngle=0, shooting=false, touchMode=false;
+let confettiT=0;
+
+const flakes=[];
+for(let i=0;i<60;i++)flakes.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*3,s:.3+Math.random()*.8});
+
+document.getElementById('playBtn').onclick=()=>{
+  const name=document.getElementById('name').value.trim()||'Игрок';
+  document.getElementById('start').style.display='none';
+  document.getElementById('game').style.display='block';
+  document.getElementById('board').style.display='block';
+  document.getElementById('conn').style.display='block';
+  connect(name);
+};
+
+function connect(name){
+  const proto=location.protocol==='https:'?'wss:':'ws:';
+  ws=new WebSocket(proto+'//'+location.host);
+  const conn=document.getElementById('conn');
+  ws.onopen=()=>{conn.textContent='✅ в игре';ws.send(JSON.stringify({type:'join',name}));};
+  ws.onclose=()=>{conn.textContent='❌ отключено';};
+  ws.onerror=()=>{conn.textContent='⚠️ ошибка связи';};
+  ws.onmessage=(ev)=>{
+    const m=JSON.parse(ev.data);
+    if(m.type==='init'){myId=m.id;myColor=m.color;obstacles=m.obstacles;document.getElementById('needTxt').textContent=m.need;}
+    else if(m.type==='state'){state=m;}
+  };
+}
+
+const keymap={'KeyW':'up','ArrowUp':'up','KeyS':'down','ArrowDown':'down','KeyA':'left','ArrowLeft':'left','KeyD':'right','ArrowRight':'right'};
+addEventListener('keydown',e=>{if(keymap[e.code]){keys[keymap[e.code]]=true;e.preventDefault();}if(e.code==='Space'){shooting=true;e.preventDefault();}});
+addEventListener('keyup',e=>{if(keymap[e.code]){keys[keymap[e.code]]=false;e.preventDefault();}if(e.code==='Space')shooting=false;});
+
+function toWorld(cx,cy){const r=cv.getBoundingClientRect();return {x:(cx-r.left)*(W/r.width),y:(cy-r.top)*(H/r.height)};}
+cv.addEventListener('mousemove',e=>{mouse=toWorld(e.clientX,e.clientY);});
+cv.addEventListener('mousedown',e=>{mouse=toWorld(e.clientX,e.clientY);shooting=true;});
+addEventListener('mouseup',()=>{shooting=false;});
+
+const stickL=document.getElementById('stickL'),stickR=document.getElementById('stickR');
+const knobL=stickL.querySelector('.knob'),knobR=stickR.querySelector('.knob');
+let touchL=null,touchR=null;
+function setTouch(){if(!touchMode){touchMode=true;document.body.classList.add('touch');}}
+function handleStick(knob,dx,dy){const max=45,d=Math.hypot(dx,dy),k=d>max?max/d:1;knob.style.left=(35+dx*k)+'px';knob.style.top=(35+dy*k)+'px';}
+function resetKnob(knob){knob.style.left='35px';knob.style.top='35px';}
+addEventListener('touchstart',e=>{setTouch();for(const t of e.changedTouches){
+  if(t.clientX<innerWidth/2&&touchL===null)touchL={id:t.identifier,ox:t.clientX,oy:t.clientY};
+  else if(t.clientX>=innerWidth/2&&touchR===null){touchR={id:t.identifier,ox:t.clientX,oy:t.clientY};shooting=true;}
+}},{passive:false});
+addEventListener('touchmove',e=>{for(const t of e.changedTouches){
+  if(touchL&&t.identifier===touchL.id){const dx=t.clientX-touchL.ox,dy=t.clientY-touchL.oy;handleStick(knobL,dx,dy);const d=12;keys.left=dx<-d;keys.right=dx>d;keys.up=dy<-d;keys.down=dy>d;}
+  if(touchR&&t.identifier===touchR.id){const dx=t.clientX-touchR.ox,dy=t.clientY-touchR.oy;handleStick(knobR,dx,dy);if(Math.hypot(dx,dy)>8)aimAngle=Math.atan2(dy,dx);}
+}e.preventDefault();},{passive:false});
+addEventListener('touchend',e=>{for(const t of e.changedTouches){
+  if(touchL&&t.identifier===touchL.id){touchL=null;resetKnob(knobL);keys.up=keys.down=keys.left=keys.right=false;}
+  if(touchR&&t.identifier===touchR.id){touchR=null;resetKnob(knobR);shooting=false;}
+}});
+
+function myPlayer(){return state.players.find(p=>p.id===myId);}
+setInterval(()=>{
+  if(!ws||ws.readyState!==1)return;
+  const me=myPlayer();
+  if(me&&!touchMode)aimAngle=Math.atan2(mouse.y-me.y,mouse.x-me.x);
+  ws.send(JSON.stringify({type:'input',keys,angle:aimAngle}));
+},33);
+setInterval(()=>{if(!ws||ws.readyState!==1||!shooting)return;ws.send(JSON.stringify({type:'shoot',angle:aimAngle}));},150);
+
+/* ===== оверлеи ===== */
+function esc(s){return String(s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));}
+function updateOverlay(){
+  const ov=document.getElementById('overlay'), panel=document.getElementById('panel');
+  document.body.classList.toggle('playing', state.phase==='playing');
+  if(state.phase==='lobby'){
+    ov.style.display='flex';
+    const chips=state.players.map(p=>`<span class="pchip"><span class="dot" style="background:${p.c}"></span>${esc(p.n)}</span>`).join('');
+    let mid;
+    if(state.startIn>0) mid=`<p>Старт через</p><div class="count">${state.startIn}</div>`;
+    else mid=`<p>Нужно ещё <b>${Math.max(0,state.need-state.count)}</b> игроков…</p><div class="count">${state.count}/${state.need}</div>`;
+    panel.innerHTML=`<h2>⏳ Лобби</h2>${mid}<div class="plist">${chips}</div>`;
+  } else if(state.phase==='over'){
+    ov.style.display='flex';
+    const w=state.winner;
+    const mine=w && myPlayer() && w.name===myPlayer().n;
+    panel.innerHTML=`<h2>🏆 Победа!</h2><div class="big">${w?'👑':'🤝'}</div>`+
+      (w?`<p style="font-size:26px;color:${w.c};font-weight:bold">${esc(w.name)}</p><p>продержался дольше всех!</p>`:`<p>Ничья!</p>`)+
+      `<div class="gift">🎁 ${mine?'Ты выиграл! Хозяин подарит тебе подарок в Telegram':'Победителю — подарок в Telegram'} 🧸💝</div>`+
+      `<p style="font-size:14px;opacity:.7;margin-top:10px">Новая игра скоро…</p>`;
+    confettiT=1;
+  } else { ov.style.display='none'; }
+}
+
+/* ===== рисование ===== */
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#eaf6ff';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(255,255,255,.6)';
+  for(const f of flakes){f.y+=f.s;if(f.y>H){f.y=-5;f.x=Math.random()*W;}ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,7);ctx.fill();}
+  ctx.strokeStyle='#9fd0ff';ctx.lineWidth=6;ctx.strokeRect(3,3,W-6,H-6);
+
+  for(const o of obstacles){
+    rounded(o.x,o.y,o.w,o.h,16);ctx.fillStyle='#d6ecff';ctx.fill();
+    ctx.fillStyle='#fff';rounded(o.x,o.y,o.w,18,16);ctx.fill();
+    ctx.strokeStyle='#a9d4ff';ctx.lineWidth=3;rounded(o.x,o.y,o.w,o.h,16);ctx.stroke();
+  }
+  for(const b of state.balls){ctx.beginPath();ctx.arc(b.x,b.y,8,0,7);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#9fd0ff';ctx.lineWidth=2;ctx.stroke();}
+
+  for(const p of state.players){
+    if(state.phase==='playing'&&!p.m)continue; // зрители не рисуются в матче
+    if(p.o){drawSnowPile(p.x,p.y);continue;} // выбыл
+    if(p.d){drawSnowPile(p.x,p.y,true);continue;} // временно сбит (респавн)
+    // тело
+    ctx.beginPath();ctx.arc(p.x,p.y,22,0,7);ctx.fillStyle=p.c;ctx.fill();
+    ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.stroke();
+    // hp-кольцо (здоровье в текущей жизни)
+    if(state.phase==='playing'){
+      ctx.beginPath();ctx.arc(p.x,p.y,27,-Math.PI/2,-Math.PI/2+Math.PI*2*(p.hp/3));
+      ctx.strokeStyle='rgba(126,224,107,.9)';ctx.lineWidth=4;ctx.stroke();
+    }
+    // рука
+    ctx.strokeStyle=p.c;ctx.lineWidth=8;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+Math.cos(p.a)*30,p.y+Math.sin(p.a)*30);ctx.stroke();
+    // глаза
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p.x-7,p.y-5,5,0,7);ctx.arc(p.x+7,p.y-5,5,0,7);ctx.fill();
+    ctx.fillStyle='#234';const ex=Math.cos(p.a)*2,ey=Math.sin(p.a)*2;
+    ctx.beginPath();ctx.arc(p.x-7+ex,p.y-5+ey,2.5,0,7);ctx.arc(p.x+7+ex,p.y-5+ey,2.5,0,7);ctx.fill();
+    // имя
+    ctx.font='bold 15px Comic Sans MS, sans-serif';ctx.textAlign='center';
+    ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.fillStyle=(p.id===myId)?'#c2185b':'#234';
+    ctx.strokeText(p.n,p.x,p.y-34);ctx.fillText(p.n,p.x,p.y-34);
+    // жизни (сердечки)
+    if(state.phase==='playing'){
+      const n=Math.max(0,p.l);ctx.font='13px sans-serif';
+      for(let i=0;i<3;i++){ctx.globalAlpha=i<n?1:.25;ctx.fillText('❤️',p.x-14+i*14,p.y-46);}
+      ctx.globalAlpha=1;
+    }
+    if(p.id===myId){ctx.beginPath();ctx.arc(p.x,p.y,30,0,7);ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.stroke();ctx.setLineDash([]);}
+  }
+
+  // конфетти на победе
+  if(confettiT>0){drawConfetti();}
+  drawBoard();
+  updateOverlay();
+  requestAnimationFrame(draw);
+}
+function rounded(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function drawSnowPile(x,y,temp){
+  ctx.globalAlpha=temp?.8:.6;ctx.fillStyle='#fff';
+  ctx.beginPath();ctx.arc(x,y+8,18,0,7);ctx.arc(x-12,y+14,12,0,7);ctx.arc(x+12,y+14,12,0,7);ctx.fill();
+  ctx.globalAlpha=1;ctx.font='20px sans-serif';ctx.textAlign='center';ctx.fillText(temp?'💫':'❌',x,y-4);
+}
+const confs=[];
+function drawConfetti(){
+  if(confs.length<80&&Math.random()<.6)confs.push({x:Math.random()*W,y:-10,vx:(Math.random()-.5)*3,vy:2+Math.random()*3,e:['🎉','💖','⭐','🎈','🧸','👑'][Math.floor(Math.random()*6)]});
+  ctx.font='24px sans-serif';ctx.textAlign='center';
+  for(const c of confs){c.x+=c.vx;c.y+=c.vy;ctx.fillText(c.e,c.x,c.y);}
+  for(let i=confs.length-1;i>=0;i--)if(confs[i].y>H+20)confs.splice(i,1);
+  if(state.phase!=='over'){confs.length=0;confettiT=0;}
+}
+function drawBoard(){
+  const b=document.getElementById('board');
+  if(state.phase==='lobby'){b.innerHTML='<div class="row"><b>⏳ Лобби '+state.count+'/'+state.need+'</b></div>';return;}
+  const ps=[...state.players].filter(p=>p.m).sort((a,b)=>(b.l-a.l)||(b.s-a.s));
+  let h='<div class="row"><b>🏆 Кто остался</b></div>';
+  for(const p of ps){
+    h+=`<div class="row ${p.o?'gone':''}"><span><span class="dot" style="background:${p.c}"></span>${esc(p.n)}${p.id===myId?' (ты)':''}</span><b>${p.o?'❌':'❤️'.repeat(Math.max(0,p.l))}</b></div>`;
+  }
+  b.innerHTML=h;
+}
+draw();
+</script>
+</body>
+</html>
